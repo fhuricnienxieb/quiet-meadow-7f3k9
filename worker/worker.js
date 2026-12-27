@@ -284,7 +284,7 @@ function extractCarriers(text) {
   const end = rest.search(/^proxy-groups:\s*$/m);
   const section = end >= 0 ? rest.slice(0, end) : rest;
   const blocks = section.split(/^(?=  - name:)/m).filter((b) => /^  - name:/.test(b));
-  const out = [];
+  const buckets = { wireguard: [], masque: [] };
   for (const b of blocks) {
     const t = b.match(/^    type:\s*([A-Za-z0-9_-]+)\s*$/m);
     if (!t || (t[1] !== 'wireguard' && t[1] !== 'masque')) continue;
@@ -292,16 +292,18 @@ function extractCarriers(text) {
     let name = nm ? nm[1] : 'carrier';
     try { if (name.startsWith('"')) name = JSON.parse(name); } catch (e) {}
     const renamed = b.replace(/^  - name:.*$/m, '  - name: ' + JSON.stringify('载体-' + name)).replace(/\s+$/, '');
-    out.push({ name: '载体-' + name, yaml: renamed });
-    if (out.length >= 48) break;
+    if (buckets[t[1]].length < 24) buckets[t[1]].push({ name: '载体-' + name, yaml: renamed });
+    if (buckets.wireguard.length >= 24 && buckets.masque.length >= 24) break;
   }
-  return out;
+  return buckets.masque.concat(buckets.wireguard);
 }
 
 function buildChainedSubscription(list, opts, carriers) {
   const landingNames = list.map(nodeName);
   const carrierNames = carriers.map((c) => c.name);
-  const landingYaml = list.map(proxyYaml).join('\n').replace(/^(    type: openvpn)$/gm, '$1\n    dialer-proxy: "载体选择"');
+  const landingYaml = list.map(proxyYaml).join('\n')
+    .replace(/^(    type: openvpn)$/gm, '$1\n    dev: tun\n    handshake-timeout: 30\n    dns: [1.1.1.1, 8.8.8.8]\n    dialer-proxy: "载体选择"')
+    .replace(/^    udp: false$/gm, '    udp: true');
   const proxies = carriers.map((c) => c.yaml).join('\n') + '\n' + landingYaml;
   const g = scrub(opts.group || 'VPNGate', 40) || 'VPNGate';
   return [
@@ -341,7 +343,7 @@ function buildChainedSubscription(list, opts, carriers) {
     '    proxies: [' + landingNames.map(yq).join(', ') + ']',
     '  - name: ' + yq(g),
     '    type: select',
-    '    proxies: ["VPNGate-Auto", ' + landingNames.map(yq).join(', ') + ', "DIRECT"]',
+    '    proxies: ["VPNGate-Auto", ' + landingNames.map(yq).join(', ') + ', "载体选择", "DIRECT"]',
     'rules:',
     '  - GEOIP,LAN,DIRECT,no-resolve',
     '  - GEOIP,CN,DIRECT',
