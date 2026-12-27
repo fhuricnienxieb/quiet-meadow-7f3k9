@@ -319,10 +319,10 @@ function buildChainedSubscription(list, opts, carriers) {
     'dns:',
     '  enable: true',
     '  ipv6: false',
-    '  enhanced-mode: redir-host',
+    '  listen: 127.0.0.1:1053', '  enhanced-mode: fake-ip', '  fake-ip-range: 198.18.0.1/16', '  fake-ip-filter:', '    - "+.lan"', '    - "+.local"', '    - "+.localhost"', '    - "+.ntp.org"', '    - "time.*.com"', '    - "+.stun.*"', '  default-nameserver:', '    - 223.5.5.5', '    - 119.29.29.29',
     '  nameserver:',
-    '    - https://8.8.8.8/dns-query',
-    '    - https://1.1.1.1/dns-query',
+    '    - https://dns.alidns.com/dns-query',
+    '    - https://doh.pub/dns-query', '  proxy-server-nameserver:', '    - 223.5.5.5', '    - 119.29.29.29',
     'proxies:',
     proxies,
     'proxy-groups:',
@@ -346,7 +346,7 @@ function buildChainedSubscription(list, opts, carriers) {
     '    proxies: ["VPNGate-Auto", ' + landingNames.map(yq).join(', ') + ', "载体选择", "DIRECT"]',
     'rules:',
     '  - GEOIP,LAN,DIRECT,no-resolve',
-    '  - GEOIP,CN,DIRECT',
+    
     '  - MATCH,' + g,
     '',
   ].join('\n');
