@@ -381,7 +381,9 @@ async function handleSubscription(url, env, ctx) {
   }
   let yaml;
   if (chain) {
-    const cres = await fetch(env.CARRIER_SUB_URL, { headers: { 'User-Agent': 'ClashMeta' } });
+    const cres = env.CARRIER
+      ? await env.CARRIER.fetch(new Request(env.CARRIER_SUB_URL, { headers: { 'User-Agent': 'ClashMeta' } }))
+      : await fetch(env.CARRIER_SUB_URL, { headers: { 'User-Agent': 'ClashMeta' } });
     if (!cres.ok) return new Response('carrier fetch failed: HTTP ' + cres.status, { status: 502 });
     const carriers = extractCarriers(await cres.text());
     if (!carriers.length) return new Response('no carrier nodes found', { status: 502 });
