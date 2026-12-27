@@ -461,7 +461,7 @@ function selfVlessYaml(n) {
   L.push(`    uuid: ${scrub(n.uuid, 64)}`);
   L.push(`    network: ${scrub(n.network || 'tcp', 8)}`);
   L.push(`    tls: true`);
-  L.push(`    udp: ${p.proto === 'tcp' ? 'false' : 'true'}`);
+  L.push(`    udp: true`);
   L.push(`    flow: ${scrub(n.flow, 40)}`);
   L.push(`    servername: ${scrub(n.sni, 80)}`);
   L.push(`    reality-opts:`);
@@ -487,7 +487,7 @@ function buildMergedSubscription(self, others, opts) {
     'ipv6: false',
     'unified-delay: true',
     'tcp-concurrent: true',
-    'find-process-mode: off',     'dns:',     '  enable: true',     '  ipv6: false',     '  enhanced-mode: redir-host',     '  nameserver:',     '    - https://8.8.8.8/dns-query',     '    - https://1.1.1.1/dns-query',
+    'find-process-mode: off',     
     'proxies:',
     proxies,
     'proxy-groups:',
