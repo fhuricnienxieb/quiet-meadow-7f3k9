@@ -2,3 +2,7 @@ name = "quiet-meadow-7f3k9"
 main = "worker.js"
 compatibility_date = "2026-12-01"
 workers_dev = true
+
+[[services]]
+binding = "CARRIER"
+service = "daily-notes-sync"
