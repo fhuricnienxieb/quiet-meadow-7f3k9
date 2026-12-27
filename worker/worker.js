@@ -47,7 +47,7 @@ export default {
     try {
       if (p === '/api/servers') return await handleServersApi(request, ctx);
       if (p === '/sub' || p === '/mihomo' || p === '/clash' || p === '/subscribe') {
-        return await handleSubscription(url, ctx);
+        return await handleSubscription(url, env, ctx);
       }
       if (p === '/' || p === '/index.html') {
         return new Response(HTML_PAGE, {
@@ -277,8 +277,86 @@ const qGradeCN = (g) => (g === 'clean' ? '干净' : g === 'mid' ? '中等' : '�
 // ------------------------------------------------------------
 // 自动优选订阅
 // ------------------------------------------------------------
-async function handleSubscription(url, ctx) {
+function extractCarriers(text) {
+  const start = text.search(/^proxies:\s*$/m);
+  if (start < 0) return [];
+  const rest = text.slice(start);
+  const end = rest.search(/^proxy-groups:\s*$/m);
+  const section = end >= 0 ? rest.slice(0, end) : rest;
+  const blocks = section.split(/^(?=  - name:)/m).filter((b) => /^  - name:/.test(b));
+  const out = [];
+  for (const b of blocks) {
+    const t = b.match(/^    type:\s*([A-Za-z0-9_-]+)\s*$/m);
+    if (!t || (t[1] !== 'wireguard' && t[1] !== 'masque')) continue;
+    const nm = b.match(/^  - name:\s*(.+?)\s*$/m);
+    let name = nm ? nm[1] : 'carrier';
+    try { if (name.startsWith('"')) name = JSON.parse(name); } catch (e) {}
+    const renamed = b.replace(/^  - name:.*$/m, '  - name: ' + JSON.stringify('载体-' + name)).replace(/\s+$/, '');
+    out.push({ name: '载体-' + name, yaml: renamed });
+    if (out.length >= 48) break;
+  }
+  return out;
+}
+
+function buildChainedSubscription(list, opts, carriers) {
+  const landingNames = list.map(nodeName);
+  const carrierNames = carriers.map((c) => c.name);
+  const landingYaml = list.map(proxyYaml).join('\n').replace(/^(    type: openvpn)$/gm, '$1\n    dialer-proxy: "载体选择"');
+  const proxies = carriers.map((c) => c.yaml).join('\n') + '\n' + landingYaml;
+  const g = scrub(opts.group || 'VPNGate', 40) || 'VPNGate';
+  return [
+    'mixed-port: 7890',
+    'allow-lan: false',
+    'bind-address: "*"',
+    'mode: rule',
+    'log-level: info',
+    'ipv6: false',
+    'unified-delay: true',
+    'tcp-concurrent: true',
+    'find-process-mode: off',
+    'dns:',
+    '  enable: true',
+    '  ipv6: false',
+    '  enhanced-mode: redir-host',
+    '  nameserver:',
+    '    - https://8.8.8.8/dns-query',
+    '    - https://1.1.1.1/dns-query',
+    'proxies:',
+    proxies,
+    'proxy-groups:',
+    '  - name: "载体自动"',
+    '    type: url-test',
+    '    url: http://www.gstatic.com/generate_204',
+    '    interval: 300',
+    '    tolerance: 120',
+    '    proxies: [' + carrierNames.map(yq).join(', ') + ']',
+    '  - name: "载体选择"',
+    '    type: select',
+    '    proxies: ["载体自动", ' + carrierNames.map(yq).join(', ') + ']',
+    '  - name: "VPNGate-Auto"',
+    '    type: url-test',
+    '    url: http://www.gstatic.com/generate_204',
+    '    interval: 300',
+    '    tolerance: 120',
+    '    proxies: [' + landingNames.map(yq).join(', ') + ']',
+    '  - name: ' + yq(g),
+    '    type: select',
+    '    proxies: ["VPNGate-Auto", ' + landingNames.map(yq).join(', ') + ', "DIRECT"]',
+    'rules:',
+    '  - GEOIP,LAN,DIRECT,no-resolve',
+    '  - GEOIP,CN,DIRECT',
+    '  - MATCH,' + g,
+    '',
+  ].join('\n');
+}
+
+async function handleSubscription(url, env, ctx) {
   const q = url.searchParams;
+  const chain = q.get('chain') === '1';
+  if (chain) {
+    if (!env || !env.CHAIN_TOKEN || q.get('token') !== env.CHAIN_TOKEN) return new Response('Forbidden', { status: 403 });
+    if (!env.CARRIER_SUB_URL) return new Response('chain not configured', { status: 503 });
+  }
   const mode = (q.get('mode') || '').trim().toLowerCase();
   if (mode === 'merged' || q.get('merge') === '1') return await handleMergedSubscription(q, ctx, false);
   if (mode === 'self') return await handleMergedSubscription(q, ctx, true);
@@ -301,7 +379,16 @@ async function handleSubscription(url, ctx) {
       headers: yamlHeaders(0),
     });
   }
-  const yaml = buildMihomoSubscription(picked, opts);
+  let yaml;
+  if (chain) {
+    const cres = await fetch(env.CARRIER_SUB_URL, { headers: { 'User-Agent': 'ClashMeta' } });
+    if (!cres.ok) return new Response('carrier fetch failed: HTTP ' + cres.status, { status: 502 });
+    const carriers = extractCarriers(await cres.text());
+    if (!carriers.length) return new Response('no carrier nodes found', { status: 502 });
+    yaml = buildChainedSubscription(picked, opts, carriers);
+  } else {
+    yaml = buildMihomoSubscription(picked, opts);
+  }
   const qualityDesc = opts.clean
     ? `纯净模式=开(仅非代理/非机房/clean≥50${opts.maxRisk >= 0 ? ' 且 risk≤' + opts.maxRisk : ''})`
     : (opts.maxRisk >= 0 ? `风险上限=risk≤${opts.maxRisk}` : '纯净模式=关(速度优先,标注风险)');
@@ -311,7 +398,7 @@ async function handleSubscription(url, ctx) {
     `# 筛选: 国家=${opts.cc || '全球'} 协议=${opts.proto} 数量=${opts.n} 排序=${opts.sort} 最低=${opts.minSpeed / 1e6}Mbps  ${qualityDesc}\n` +
     `# 纯净度=100-风险分(代理/机房/ASN多信号合成); 想要更干净的出口加 clean=1\n` +
     `# 入选 ${picked.length} 个节点；客户端(Mihomo/ClashMeta内核)会在其中自动测速选最快\n\n`;
-  return new Response(headerNote + yaml, { status: 200, headers: yamlHeaders(120) });
+  return new Response(headerNote + yaml, { status: 200, headers: chain ? Object.assign({}, yamlHeaders(0), { 'cache-control': 'private, no-store' }) : yamlHeaders(120) });
 }
 
 function yamlHeaders(ttl) {
