@@ -291,21 +291,21 @@ function extractCarriers(text) {
     const nm = b.match(/^  - name:\s*(.+?)\s*$/m);
     let name = nm ? nm[1] : 'carrier';
     try { if (name.startsWith('"')) name = JSON.parse(name); } catch (e) {}
-    const renamed = b.replace(/^  - name:.*$/m, '  - name: ' + JSON.stringify('载体-' + name)).replace(/\s+$/, '');
-    if (buckets[t[1]].length < 24) buckets[t[1]].push({ name: '载体-' + name, yaml: renamed });
-    if (buckets.wireguard.length >= 24 && buckets.masque.length >= 24) break;
+    const carrierName = name.startsWith('载体-') ? name : '载体-' + name; const renamed = b.replace(/^  - name:.*$/m, '  - name: ' + JSON.stringify(carrierName)).replace(/\s+$/, '');
+    if (buckets[t[1]].length < 12) buckets[t[1]].push({ name: carrierName, yaml: renamed });
+    if (buckets.wireguard.length >= 12 && buckets.masque.length >= 12) break;
   }
   return buckets.masque.concat(buckets.wireguard);
 }
 
 function buildChainedSubscription(list, opts, carriers) {
-  const landingNames = list.map(nodeName);
+  const landingNames = list.map((n, i) => '🇯🇵 日本家庭宽带-' + String(i + 1).padStart(2, '0'));
   const carrierNames = carriers.map((c) => c.name);
-  const landingYaml = list.map(proxyYaml).join('\n')
+  const landingYaml = list.map((node, i) => proxyYaml(node).replace(/^  - name:.*$/m, '  - name: ' + yq(landingNames[i]))).join('\n')
     .replace(/^(    type: openvpn)$/gm, '$1\n    dev: tun\n    handshake-timeout: 30\n    dns: [1.1.1.1, 8.8.8.8]\n    dialer-proxy: "载体选择"')
     .replace(/^    udp: false$/gm, '    udp: true');
   const proxies = carriers.map((c) => c.yaml).join('\n') + '\n' + landingYaml;
-  const g = scrub(opts.group || 'VPNGate', 40) || 'VPNGate';
+  const g = '🇯🇵 日本家庭宽带';
   return [
     'mixed-port: 7890',
     'allow-lan: false',
@@ -326,16 +326,16 @@ function buildChainedSubscription(list, opts, carriers) {
     'proxies:',
     proxies,
     'proxy-groups:',
-    '  - name: "载体自动"',
+    '  - name: "载体自动"', '    hidden: true',
     '    type: url-test',
     '    url: http://www.gstatic.com/generate_204',
     '    interval: 300',
     '    tolerance: 120',
     '    proxies: [' + carrierNames.map(yq).join(', ') + ']',
-    '  - name: "载体选择"',
+    '  - name: "载体选择"', '    hidden: true',
     '    type: select',
     '    proxies: ["载体自动", ' + carrierNames.map(yq).join(', ') + ']',
-    '  - name: "VPNGate-Auto"',
+    '  - name: "日本家庭宽带-自动"',
     '    type: url-test',
     '    url: http://www.gstatic.com/generate_204',
     '    interval: 300',
@@ -343,7 +343,7 @@ function buildChainedSubscription(list, opts, carriers) {
     '    proxies: [' + landingNames.map(yq).join(', ') + ']',
     '  - name: ' + yq(g),
     '    type: select',
-    '    proxies: ["VPNGate-Auto", ' + landingNames.map(yq).join(', ') + ', "载体选择", "DIRECT"]',
+    '    proxies: ["日本家庭宽带-自动", ' + landingNames.map(yq).join(', ') + ']',
     'rules:',
     '  - GEOIP,LAN,DIRECT,no-resolve',
     
