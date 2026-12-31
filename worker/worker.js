@@ -326,20 +326,20 @@ function buildChainedSubscription(list, opts, carriers) {
     'proxies:',
     proxies,
     'proxy-groups:',
-    '  - name: "载体自动"', '    hidden: true',
+    '  - name: "载体自动"',
     '    type: url-test',
     '    url: http://www.gstatic.com/generate_204',
-    '    interval: 300',
-    '    tolerance: 120',
+    '    interval: 60',
+    '    tolerance: 20',
     '    proxies: [' + carrierNames.map(yq).join(', ') + ']',
-    '  - name: "载体选择"', '    hidden: true',
+    '  - name: "载体选择"',
     '    type: select',
     '    proxies: ["载体自动", ' + carrierNames.map(yq).join(', ') + ']',
     '  - name: "日本家庭宽带-自动"',
     '    type: url-test',
     '    url: http://www.gstatic.com/generate_204',
-    '    interval: 300',
-    '    tolerance: 120',
+    '    interval: 120',
+    '    tolerance: 30',
     '    proxies: [' + landingNames.map(yq).join(', ') + ']',
     '  - name: ' + yq(g),
     '    type: select',
@@ -375,7 +375,7 @@ async function handleSubscription(url, env, ctx) {
   if (chain) {
     // 链式模式显示更多家宽节点：数量下限 30（上限仍 30），已设置的风险上限放宽到至少 50；clean 纯净逻辑不变
     opts.n = Math.max(30, opts.n);
-    if (opts.maxRisk >= 0 && opts.maxRisk < 50) opts.maxRisk = 50;
+    if (opts.maxRisk >= 0 && opts.maxRisk < 50) opts.maxRisk = 50; opts.sort = 'ping';
   }
   const { servers, cached } = await getServers(ctx, q.get('refresh') === '1');
   await enrichQuality(servers, ctx);
