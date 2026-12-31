@@ -372,6 +372,11 @@ async function handleSubscription(url, env, ctx) {
     clean: q.get('clean') === '1',                        // 纯净模式: 只留非代理/非机房低风险 IP
     maxRisk: (() => { const v = clampInt(q.get('maxrisk'), 0, 100, -1); return v; })(),
   };
+  if (chain) {
+    // 链式模式显示更多家宽节点：数量下限 30（上限仍 30），已设置的风险上限放宽到至少 50；clean 纯净逻辑不变
+    opts.n = Math.max(30, opts.n);
+    if (opts.maxRisk >= 0 && opts.maxRisk < 50) opts.maxRisk = 50;
+  }
   const { servers, cached } = await getServers(ctx, q.get('refresh') === '1');
   await enrichQuality(servers, ctx);
   const picked = pickBest(servers, opts);
