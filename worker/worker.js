@@ -414,7 +414,7 @@ function yamlHeaders(ttl) {
   return {
     'content-type': 'text/yaml; charset=utf-8',
     'cache-control': 'public, max-age=' + ttl,
-    'profile-update-interval': '12',
+    'profile-update-interval': '1',
     'content-disposition': "attachment; filename*=utf-8''vpngate.yaml",
     'access-control-allow-origin': '*',
   };
