@@ -363,7 +363,7 @@ async function handleSubscription(url, env, ctx) {
   if (mode === 'merged' || q.get('merge') === '1') return await handleMergedSubscription(q, ctx, false);
   if (mode === 'self') return await handleMergedSubscription(q, ctx, true);
   const opts = {
-    n: clampInt(q.get('n'), 1, 30, 8),
+    n: clampInt(q.get('n'), 1, 60, 8),
     cc: (q.get('cc') || '').trim().toUpperCase(),
     proto: (q.get('proto') || 'tcp').trim().toLowerCase(), // 默认 tcp，更稳；udp / any
     sort: (q.get('sort') || 'score').trim().toLowerCase(),
@@ -374,7 +374,7 @@ async function handleSubscription(url, env, ctx) {
   };
   if (chain) {
     // 链式模式显示更多家宽节点：数量下限 30（上限仍 30），已设置的风险上限放宽到至少 50；clean 纯净逻辑不变
-    opts.n = Math.max(30, opts.n);
+    opts.n = Math.max(60, opts.n); opts.minSpeed = Math.min(opts.minSpeed, 1000000);
     if (opts.maxRisk >= 0 && opts.maxRisk < 50) opts.maxRisk = 50; opts.sort = 'ping';
   }
   const { servers, cached } = await getServers(ctx, q.get('refresh') === '1');
